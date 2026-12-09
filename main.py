@@ -3,16 +3,47 @@
 # ESP32 - MicroPython
 
 import time
-
+from machine import Pin, PWM
 # System settings
 MAX_FAILED_ATTEMPTS = 3
 LOCKOUT_SECONDS = 30
 ACCESS_PIN = "2468"  # Temporary demonstration PIN
-lockout_until = 0
 # Security state
 failed_attempts = 0
 is_locked = True
 is_in_lockout = False
+lockout_until = 0
+# Servo settings
+SERVO_PIN = 18
+SERVO_LOCKED_ANGLE = 0
+SERVO_UNLOCKED_ANGLE = 90
+# Servo initialization
+servo = PWM(Pin(SERVO_PIN), freq=50)
+
+
+def move_servo(angle):
+    """Move the servo to the requested angle."""
+    duty = int(1638 + (angle / 180) * (8192 - 1638))
+    servo.duty_u16(duty)
+
+
+def unlock_cabinet():
+    """Move servo to the unlocked position."""
+    global is_locked
+
+    move_servo(SERVO_UNLOCKED_ANGLE)
+    is_locked = False
+    print("ACCESS GRANTED - CABINET UNLOCKED")
+
+
+def lock_cabinet():
+    """Move servo to the locked position."""
+    global is_locked
+
+    move_servo(SERVO_LOCKED_ANGLE)
+    is_locked = True
+    print("CABINET LOCKED")
+
 
 
 def display_startup():
@@ -49,8 +80,7 @@ def authenticate_pin(entered_pin):
 
     if entered_pin == ACCESS_PIN:
         failed_attempts = 0
-        is_locked = False
-        print("ACCESS GRANTED")
+        unlock_cabinet()
         return True
 
     failed_attempts += 1
@@ -67,16 +97,11 @@ def authenticate_pin(entered_pin):
     return False
 
 
-def lock_cabinet():
-    """Return the system to its locked state."""
-    global is_locked
-
-    is_locked = True
-    print("Cabinet locked.")
 
 def main():
     """Main program entry point."""
     display_startup()
+    lock_cabinet()
     print("System initialized.")
     print("Waiting for hardware setup...")
 
