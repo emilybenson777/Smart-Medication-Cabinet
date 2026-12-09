@@ -60,7 +60,7 @@ def check_lockout():
         if time.time() >= lockout_until:
             is_in_lockout = False
             failed_attempts = 0
-            is_locked = True
+            lock_cabinet()
             print("Lockout ended. Try again.")
             return False
 
@@ -97,26 +97,15 @@ def authenticate_pin(entered_pin):
     return False
 
 def read_keypad():
-    """Read a four-digit PIN from the 2x2 keypad setup."""
+    """Read a four-digit PIN using only keys 7 and 8."""
 
-    rows = [
-        Pin(14, Pin.OUT),
-        Pin(27, Pin.OUT)
-    ]
-
-    columns = [
-        Pin(26, Pin.IN, Pin.PULL_DOWN),
-        Pin(25, Pin.IN, Pin.PULL_DOWN)
-    ]
-
-    keys = [
-        ["7", "8"],
-        ["*", "0"]
-    ]
+    row = Pin(14, Pin.OUT)
+    column_1 = Pin(26, Pin.IN, Pin.PULL_DOWN)
+    column_2 = Pin(25, Pin.IN, Pin.PULL_DOWN)
 
     entered_pin = ""
 
-    print("Enter your 4-key PIN:")
+    print("Enter your 4-digit PIN using 7 or 8:")
 
     while len(entered_pin) < 4:
 
@@ -124,33 +113,29 @@ def read_keypad():
             time.sleep(0.5)
             continue
 
+        row.value(1)
+
         pressed_key = None
 
-        for r in range(2):
-            rows[r].value(1)
-
-            for c in range(2):
-                if columns[c].value() == 1:
-                    pressed_key = keys[r][c]
-
-                    # Wait for the key to be released
-                    while columns[c].value() == 1:
-                        time.sleep(0.02)
-
-                    time.sleep(0.15)
-                    break
-
-            rows[r].value(0)
-
-            if pressed_key is not None:
-                break
+        if column_1.value() == 1:
+            pressed_key = "7"
+        elif column_2.value() == 1:
+            pressed_key = "8"
 
         if pressed_key is not None:
             entered_pin += pressed_key
             print("*")
 
+            while column_1.value() == 1 or column_2.value() == 1:
+                time.sleep(0.02)
+
+            time.sleep(0.15)
+
+        row.value(0)
+
     print("Checking PIN...")
     authenticate_pin(entered_pin)
+
 
 def main():
     """Main program entry point."""
