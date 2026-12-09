@@ -7,7 +7,7 @@ from machine import Pin, PWM
 # System settings
 MAX_FAILED_ATTEMPTS = 3
 LOCKOUT_SECONDS = 30
-ACCESS_PIN = "2468"  # Temporary demonstration PIN
+ACCESS_PIN = "7777"  # Temporary demonstration PIN
 # Security state
 failed_attempts = 0
 is_locked = True
@@ -84,7 +84,7 @@ def authenticate_pin(entered_pin):
         return True
 
     failed_attempts += 1
-    is_locked = True
+    lock_cabinet()
 
     print("ACCESS DENIED")
     print("Failed attempts:", failed_attempts)
@@ -96,14 +96,73 @@ def authenticate_pin(entered_pin):
 
     return False
 
+def read_keypad():
+    """Read a four-digit PIN from the 2x2 keypad setup."""
 
+    rows = [
+        Pin(14, Pin.OUT),
+        Pin(27, Pin.OUT)
+    ]
+
+    columns = [
+        Pin(26, Pin.IN, Pin.PULL_DOWN),
+        Pin(25, Pin.IN, Pin.PULL_DOWN)
+    ]
+
+    keys = [
+        ["7", "8"],
+        ["*", "0"]
+    ]
+
+    entered_pin = ""
+
+    print("Enter your 4-key PIN:")
+
+    while len(entered_pin) < 4:
+
+        if check_lockout():
+            time.sleep(0.5)
+            continue
+
+        pressed_key = None
+
+        for r in range(2):
+            rows[r].value(1)
+
+            for c in range(2):
+                if columns[c].value() == 1:
+                    pressed_key = keys[r][c]
+
+                    # Wait for the key to be released
+                    while columns[c].value() == 1:
+                        time.sleep(0.02)
+
+                    time.sleep(0.15)
+                    break
+
+            rows[r].value(0)
+
+            if pressed_key is not None:
+                break
+
+        if pressed_key is not None:
+            entered_pin += pressed_key
+            print("*")
+
+    print("Checking PIN...")
+    authenticate_pin(entered_pin)
 
 def main():
     """Main program entry point."""
+
     display_startup()
     lock_cabinet()
+
     print("System initialized.")
-    print("Waiting for hardware setup...")
+    print("Keypad ready.")
+
+    while True:
+        read_keypad()
 
 
 main()
